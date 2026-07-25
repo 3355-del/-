@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32-C3 LED 控制面板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 20px 16px 40px;
+            background: #f0f2f5;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            padding: 24px 0 20px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1a1a2e;
+            letter-spacing: 0.5px;
+        }
+
+        .header .subtitle {
+            font-size: 14px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .header .chip-badge {
+            display: inline-block;
+            background: #e8ecf1;
+            color: #374151;
+            font-size: 12px;
+            padding: 2px 14px;
+            border-radius: 20px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        .status-bar {
+            background: white;
+            border-radius: 16px;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+
+        .status-bar .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .status-bar .status-dot.online {
+            background: #34d399;
+        }
+
+        .status-bar .status-dot.offline {
+            background: #f87171;
+        }
+
+        .wifi-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+
+        .wifi-card .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a2e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .wifi-card input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+            background: #fafafa;
+        }
+
+        .wifi-card input:focus {
+            border-color: #3b82f6;
+            background: white;
+        }
+
+        .wifi-card input:first-of-type {
+            margin-bottom: 10px;
+        }
+
+        .wifi-card .btn-wifi {
+            width: 100%;
+            padding: 10px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            margin-top: 4px;
+        }
+
+        .wifi-card .btn-wifi:hover {
+            background: #2563eb;
+        }
+
+        .wifi-card .btn-wifi:active {
+            transform: scale(0.98);
+        }
+
+        #wifi_status {
+            margin-top: 10px;
+            font-size: 14px;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        .led-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .led-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px 16px 18px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+            text-align: center;
+            transition: transform 0.15s;
+        }
+
+        .led-card:active {
+            transform: scale(0.97);
+        }
+
+        .led-card .led-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            margin: 0 auto 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        .led-card .led-icon.off {
+            background: #e5e7eb;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+
+        .led-card .led-icon.on {
+            background: #fbbf24;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.35), inset 0 -2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .led-card .led-icon.on.green {
+            background: #34d399;
+            box-shadow: 0 0 20px rgba(52, 211, 153, 0.35);
+        }
+
+        .led-card .led-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+
+        .led-card .led-pin {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-bottom: 12px;
+        }
+
+        .led-card .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .led-card .btn-group button {
+            padding: 6px 24px;
+            border: none;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .led-card .btn-group button:active {
+            transform: scale(0.94);
+        }
+
+        .btn-on {
+            background: #34d399;
+            color: #065f46;
+        }
+
+        .btn-on:hover {
+            background: #6ee7b7;
+        }
+
+        .btn-off {
+            background: #fca5a5;
+            color: #7f1d1d;
+        }
+
+        .btn-off:hover {
+            background: #f87171;
+        }
+
+        .log-card {
+            background: white;
+            border-radius: 16px;
+            padding: 16px 18px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+
+        .log-card .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #6b7280;
+        }
+
+        .log-card .log-header .clear-btn {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 2px 10px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+
+        .log-card .log-header .clear-btn:hover {
+            background: #f3f4f6;
+            color: #374151;
+        }
+
+        #log {
+            height: 80px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #374151;
+            padding-right: 4px;
+        }
+
+        #log::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        #log::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 4px;
+        }
+
+        .log-entry {
+            padding: 1px 0;
+            border-bottom: 1px solid #f9fafb;
+        }
+
+        .log-entry .time {
+            color: #9ca3af;
+            font-size: 11px;
+            margin-right: 8px;
+        }
+
+        @media (max-width: 400px) {
+            .led-grid {
+                gap: 10px;
+            }
+            .led-card {
+                padding: 16px 12px 14px;
+            }
+            .led-card .btn-group button {
+                padding: 6px 16px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>💡 LED 控制面板</h1>
+        <div class="subtitle">ESP32-C3 智能灯控</div>
+        <div class="chip-badge">⚡ GPIO 12 / 13</div>
+    </div>
+
+    <!-- 连接状态 -->
+    <div class="status-bar">
+        <span>📡 MQTT 状态</span>
+        <span id="mqtt_status">
+            <span class="status-dot offline" id="status_dot"></span>
+            <span id="status_text">未连接</span>
+        </span>
+    </div>
+
+    <!-- WiFi 配置 -->
+    <div class="wifi-card">
+        <div class="card-title">📶 切换 WiFi</div>
+        <input type="text" id="wifi_ssid" placeholder="请输入 WiFi 名称">
+        <input type="password" id="wifi_password" placeholder="请输入 WiFi 密码">
+        <button class="btn-wifi" onclick="switchWiFi()">🔄 连接 WiFi</button>
+        <p id="wifi_status"></p>
+        <p id="current_ip" style="margin-top:10px;font-size:14px;color:#6b7280;">当前IP: 获取中...</p>
+    </div>
+
+    <!-- LED 控制 -->
+    <div class="led-grid">
+        <div class="led-card" id="led12-card">
+            <div class="led-icon off" id="led12-icon">💡</div>
+            <div class="led-name">LED 12</div>
+            <div class="led-pin">GPIO 12</div>
+            <div class="btn-group">
+                <button class="btn-on" onclick="sendMqtt('led12 on')">开</button>
+                <button class="btn-off" onclick="sendMqtt('led12 off')">关</button>
+            </div>
+        </div>
+
+        <div class="led-card" id="led13-card">
+            <div class="led-icon off green" id="led13-icon">💡</div>
+            <div class="led-name">LED 13</div>
+            <div class="led-pin">GPIO 13</div>
+            <div class="btn-group">
+                <button class="btn-on" onclick="sendMqtt('led13 on')">开</button>
+                <button class="btn-off" onclick="sendMqtt('led13 off')">关</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 状态日志 -->
+    <div class="log-card">
+        <div class="log-header">
+            <span>📋 操作日志</span>
+            <button class="clear-btn" onclick="clearLog()">清空</button>
+        </div>
+        <div id="log"></div>
+    </div>
+
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script>
+        // ==================== MQTT WebSocket 客户端 ====================
+        let mqttClient = null;
+        let isMqttConnected = false;
+
+        // EMQX 配置（用你的实际信息）
+        const MQTT_CONFIG = {
+            broker: 'wss://a4113137.ala.cn-hangzhou.emqxsl.cn:8084/mqtt',
+            username: 'myespone',
+            password: 'myespone',
+            topic: '/led/control'
+        };
+
+        function connectMqtt() {
+            if (mqttClient && isMqttConnected) return;
+
+            updateMqttStatus(false, '连接中...');
+
+            mqttClient = mqtt.connect(MQTT_CONFIG.broker, {
+                username: MQTT_CONFIG.username,
+                password: MQTT_CONFIG.password,
+                keepalive: 60,
+                reconnectPeriod: 5000
+            });
+
+            mqttClient.on('connect', function() {
+                isMqttConnected = true;
+                updateMqttStatus(true, '已连接 ✅');
+                log('📡 MQTT WebSocket 连接成功！');
+                mqttClient.subscribe(MQTT_CONFIG.topic);
+            });
+
+            mqttClient.on('message', function(topic, message) {
+                log('📩 收到: ' + message.toString());
+            });
+
+            mqttClient.on('error', function(err) {
+                updateMqttStatus(false, '错误');
+                log('⚠️ MQTT 错误: ' + err.message);
+            });
+
+            mqttClient.on('close', function() {
+                isMqttConnected = false;
+                updateMqttStatus(false, '断开');
+                log('📡 MQTT 断开连接');
+            });
+        }
+
+        function updateMqttStatus(connected, text) {
+            const dot = document.getElementById('status_dot');
+            const statusText = document.getElementById('status_text');
+            dot.className = 'status-dot ' + (connected ? 'online' : 'offline');
+            statusText.textContent = text;
+        }
+
+        function sendMqtt(cmd) {
+            if (!mqttClient || !isMqttConnected) {
+                log('⚠️ MQTT 未连接，正在重连...');
+                connectMqtt();
+                setTimeout(function() {
+                    if (isMqttConnected) {
+                        sendMqtt(cmd);
+                    } else {
+                        log('❌ MQTT 连接失败，请检查网络');
+                    }
+                }, 2000);
+                return;
+            }
+            mqttClient.publish(MQTT_CONFIG.topic, cmd, function(err) {
+                if (err) {
+                    log('❌ 发送失败: ' + err.message);
+                } else {
+                    log('📤 发送: ' + cmd);
+                    if (cmd.startsWith('led12')) {
+                        updateLEDIcon(12, cmd.includes('on') ? 'on' : 'off');
+                    } else if (cmd.startsWith('led13')) {
+                        updateLEDIcon(13, cmd.includes('on') ? 'on' : 'off');
+                    }
+                }
+            });
+        }
+
+        // ==================== 日志系统 ====================
+        const logDiv = document.getElementById('log');
+
+        function log(msg) {
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="time">[${time}]</span>${msg}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            logDiv.innerHTML = '';
+            log('🗑️ 日志已清空');
+        }
+
+        // ==================== LED 图标更新 ====================
+        function updateLEDIcon(id, state) {
+            const icon = document.getElementById(`led${id}-icon`);
+            if (!icon) return;
+            if (state === 'on') {
+                icon.className = 'led-icon on';
+                if (id === 13) icon.classList.add('green');
+            } else {
+                icon.className = 'led-icon off';
+                if (id === 13) icon.classList.add('green');
+            }
+        }
+
+        // ==================== WiFi 切换 ====================
+        function switchWiFi() {
+            const ssid = document.getElementById('wifi_ssid').value;
+            const password = document.getElementById('wifi_password').value;
+            const statusP = document.getElementById('wifi_status');
+
+            if (!ssid) {
+                statusP.innerHTML = '❌ 请输入 WiFi 名称';
+                statusP.style.color = '#ef4444';
+                return;
+            }
+
+            // 通过 MQTT 切换 WiFi
+            if (mqttClient && isMqttConnected) {
+                const cmd = 'wifi ' + ssid + ' ' + password;
+                mqttClient.publish(MQTT_CONFIG.topic, cmd, function(err) {
+                    if (err) {
+                        statusP.innerHTML = '❌ 发送失败';
+                        statusP.style.color = '#ef4444';
+                    } else {
+                        statusP.innerHTML = '⏳ 正在切换 WiFi...';
+                        statusP.style.color = '#3b82f6';
+                        log('📶 已发送 WiFi 切换命令: ' + ssid);
+                    }
+                });
+                return;
+            }
+
+            // 降级：用 HTTP 方式
+            statusP.innerHTML = '⏳ 正在切换 WiFi...';
+            statusP.style.color = '#3b82f6';
+            log('📶 正在连接: ' + ssid);
+
+            fetch('/set_wifi?ssid=' + encodeURIComponent(ssid) + '&pwd=' + encodeURIComponent(password))
+                .then(res => res.text())
+                .then(data => {
+                    var isSuccess = data.includes('成功');
+                    statusP.innerHTML = data;
+                    statusP.style.color = isSuccess ? '#16a34a' : '#ef4444';
+                    log('📶 ' + data);
+                    if (isSuccess) {
+                        var ipMatch = data.match(/\d+\.\d+\.\d+\.\d+/);
+                        if (ipMatch) {
+                            document.getElementById('current_ip').textContent = ipMatch[0];
+                        }
+                    }
+                })
+                .catch(function(err) {
+                    statusP.innerHTML = '⚠️ 网络错误';
+                    statusP.style.color = '#ef4444';
+                    log('⚠️ WiFi 切换失败: ' + err.message);
+                });
+        }
+
+        // ==================== 页面加载 ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            log('🚀 面板已加载，连接 MQTT...');
+            connectMqtt();
+
+            document.getElementById('wifi_password').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') switchWiFi();
+            });
+            document.getElementById('wifi_ssid').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') document.getElementById('wifi_password').focus();
+            });
+        });
+    </script>
+</body>
+</html>
